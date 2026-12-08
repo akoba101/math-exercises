@@ -1,0 +1,84 @@
+name: Application release
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Build image from the checked-out revision
+        run: docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" .
+      - name: Test the built image
+        run: |
+          docker run --detach --name math-test "$IMAGE"
+          for attempt in {1..30}; do
+            if docker exec math-test python healthcheck.py; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Publish the tested image
+        if: github.event_name == 'release'
+        id: publish
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          ref=$(docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}')
+          digest=${ref##*@}
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  promote:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency: production-${{ github.repository }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Select tested digest for Portainer
+        env:
+          DIGEST: ${{ needs.test.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          [[ "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" == "$RELEASE_TAG" ]]
+          python - <<'PY'
+          import os
+          import pathlib
+          import re
+          path = pathlib.Path("docker-compose.yml")
+          digest = os.environ["DIGEST"]
+          assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+          image = f"ghcr.io/{os.environ['GITHUB_REPOSITORY']}@{digest}"
+          updated, count = re.subn(r"^    image: \S+$", f"    image: {image}", path.read_text(), flags=re.M)
+          assert count == 1
+          path.write_text(updated)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docker-compose.yml
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Deploy $RELEASE_TAG by image digest"
+          git push origin HEAD:main
