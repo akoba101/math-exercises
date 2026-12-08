@@ -1,0 +1,90 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #eef3ef;
+  color: #172d26;
+  font: 16px system-ui, sans-serif;
+}
+main {
+  width: min(100%, 700px);
+  min-height: 1000px;
+  padding: clamp(20px, 6vw, 42px);
+  background: white;
+  border: 1px solid #d5e0d8;
+  border-radius: 22px;
+  box-shadow: 0 12px 40px #172d2610;
+}
+h1 { margin: 0 0 12px; letter-spacing: -.04em; }
+.fractions-page h1 { margin-bottom: 24px; font-size: clamp(27px, 6vw, 38px); }
+.practice-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 24px;
+  border-radius: 12px;
+  background: #eef3ef;
+}
+.practice-tabs a {
+  flex: 1;
+  padding: 10px 16px;
+  border-radius: 8px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 650;
+}
+.practice-tabs a:hover { background: #dce9df; }
+.practice-tabs a[aria-current="page"] { background: #245b45; color: white; }
+.practice-tabs a:focus-visible { outline: 3px solid #82958b; outline-offset: 2px; }
+a { color: #245b45; }
+label { display: block; margin-bottom: 6px; font-weight: 650; }
+input, button, select { font: inherit; border-radius: 9px; padding: 10px 12px; }
+#answer { width: 100%; }
+#answer, #count, #max-denominator { border: 1px solid #82958b; }
+#max-denominator { width: 100%; max-width: 220px; }
+.setting-label { margin-top: 12px; }
+fieldset { border: 1px solid #d5e0d8; border-radius: 9px; }
+legend { font-weight: 650; }
+fieldset label { font-weight: normal; }
+.fractions-page fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; }
+.fractions-page fieldset label { margin: 0; }
+.algebra-page fieldset { margin: 16px 0 0; }
+.algebra-page fieldset label { display: inline-block; margin-right: 10px; }
+#problem, #equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #edf5ee;
+}
+#problem {
+  gap: 12px;
+  padding: 12px;
+  min-height: 140px;
+  margin: 18px 0;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+#equation {
+  margin: 20px 0;
+  padding: 30px 12px;
+  text-align: center;
+  font-size: clamp(24px, 6vw, 36px);
+}
+.fraction { display: grid; text-align: center; }
+.fraction span:first-child { border-bottom: 2px solid; padding: 0 8px 3px; }
+.parenthesis { font-size: 2.65em; line-height: 1; }
+.operand { display: flex; align-items: center; gap: 5px; }
+.term { display: flex; align-items: center; gap: 12px; }
+.fraction-group { display: inline-flex; align-items: center; gap: 4px; }
+.equation-tail { white-space: pre; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+button { cursor: pointer; border: 1px solid #245b45; color: #245b45; background: white; font-weight: 650; }
+button[type=submit] { background: #245b45; color: white; }
+button:disabled { opacity: .5; cursor: default; }
+#feedback { min-height: 1.5em; margin: 14px 0 0; white-space: pre-line; }
+.algebra-page #worksheet { margin-top: 18px; }

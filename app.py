@@ -7,7 +7,7 @@ from random import choice, randint, shuffle
 import re
 from urllib.parse import parse_qs, urlsplit
 
-from sympy import Rational
+from sympy import Rational, Symbol
 from worksheet import worksheet_pdf
 
 
@@ -37,7 +37,11 @@ def fraction(kind, include_unity=True):
     return [int(reduced.p), int(reduced.q)]
 
 
-def exercise(mode, count=2, selected=None, operations=OPERATIONS, include_unity=True):
+def roll_unity(selected):
+    return "unity" in selected and any(kind != "unity" for kind in selected) and randint(1, 20) == 1
+
+
+def exercise(mode, count=2, selected=None, operations=OPERATIONS, include_unity=True, *, use_unity=None):
     kinds = ["proper", "improper"] if mode == "mixed" else [mode, mode]
     if mode == "mixed" and randint(0, 1):
         kinds.reverse()
@@ -46,7 +50,9 @@ def exercise(mode, count=2, selected=None, operations=OPERATIONS, include_unity=
         pool = other_kinds or selected
         kinds = pool.copy()
         shuffle(kinds)
-        if other_kinds and "unity" in selected and randint(1, 6) == 1:
+        if use_unity is None:
+            use_unity = roll_unity(selected)
+        if use_unity:
             kinds.insert(0, "unity")
         kinds = (kinds + [choice(pool) for _ in range(count)])[:count]
         shuffle(kinds)
@@ -101,6 +107,52 @@ def fraction_value(parts):
     return whole[0] + (fraction if whole[0] > 0 else -fraction)
 
 
+ALGEBRA_OPERATIONS = ("addition", "subtraction", "multiplication", "division")
+
+
+def algebra_exercise(operations=ALGEBRA_OPERATIONS):
+    variable = Symbol("x")
+    scales = [operation for operation in operations if operation in {"multiplication", "division"}]
+    shifts = [operation for operation in operations if operation in {"addition", "subtraction"}]
+    expression = variable
+    left = "x"
+    divisor = None
+    solution = randint(0, 10)
+    if scales:
+        factor = randint(2, 9)
+        if choice(scales) == "division":
+            expression /= factor
+            divisor = factor
+            left = f"x/{factor}"
+            solution *= factor
+        else:
+            expression *= factor
+            left = f"{factor}x"
+    shift = ""
+    if shifts:
+        amount = randint(1, 9)
+        offset = amount if choice(shifts) == "addition" else -amount
+        expression += offset
+        shift = f" {'+' if offset > 0 else '−'} {amount}"
+    constant = expression.subs(variable, solution)
+    grouped = divisor is not None and bool(shift)
+    if grouped:
+        left = f"({left})"
+    tail = f"{shift} = {constant}".replace("-", "−")
+    return {
+        "equation": left + tail, "answer": str(solution),
+        "divisor": divisor, "grouped": grouped, "tail": tail,
+    }
+
+
+STATIC_ASSETS = {
+    "/static/practice.css": "text/css",
+    "/static/practice.js": "text/javascript",
+    "/static/fractions.js": "text/javascript",
+    "/static/algebra.js": "text/javascript",
+}
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_body(self, body, content_type, status=200, filename=None):
         self.send_response(status)
@@ -117,9 +169,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path == "/":
-            page = Path(__file__).with_name("index.html").read_bytes()
+        if url.path in STATIC_ASSETS:
+            asset = Path(__file__).parent / url.path.lstrip("/")
+            self.send_body(asset.read_bytes(), STATIC_ASSETS[url.path] + "; charset=utf-8")
+        elif url.path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/fractions")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif url.path in {"/fractions", "/fractions/", "/algebra", "/algebra/"}:
+            filename = "index.html" if url.path.rstrip("/") == "/fractions" else "algebra.html"
+            page = Path(__file__).with_name(filename).read_bytes()
             self.send_body(page, "text/html; charset=utf-8")
+        elif url.path in {"/algebra/exercise", "/algebra/worksheet.pdf"}:
+            params = parse_qs(url.query, keep_blank_values=True)
+            operations = list(dict.fromkeys(params.get("op", ALGEBRA_OPERATIONS)))
+            if not operations or not set(operations) <= set(ALGEBRA_OPERATIONS):
+                self.send_json({"error": "Choose at least one operation."}, 400)
+                return
+            if url.path == "/algebra/exercise":
+                self.send_json(algebra_exercise(operations))
+                return
+            size = params.get("questions", ["12"])[0]
+            if size not in map(str, range(1, 51)):
+                self.send_json({"error": "Choose 1 to 50 questions."}, 400)
+                return
+            questions = [algebra_exercise(operations) for _ in range(int(size))]
+            self.send_body(
+                worksheet_pdf(questions, algebra=True), "application/pdf",
+                filename="algebra-worksheet.pdf",
+            )
         elif url.path in {"/exercise", "/worksheet.pdf"}:
             params = parse_qs(url.query, keep_blank_values=True)
             worksheet = url.path == "/worksheet.pdf"
@@ -147,8 +226,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 questions = []
                 for _ in range(int(size)):
+                    use_unity = roll_unity(selected)
                     for _ in range(500 if limit is not None else 1):
-                        question = exercise(None, int(count), selected, operations, include_unity)
+                        question = exercise(
+                            None, int(count), selected, operations, include_unity,
+                            use_unity=use_unity,
+                        )
                         if limit is None or Rational(question["answer"]).q <= limit:
                             questions.append(question)
                             break

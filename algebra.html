@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algebra Practice</title>
+<link rel="stylesheet" href="/static/practice.css">
+<main class="algebra-page">
+  <nav class="practice-tabs" aria-label="Practice pages">
+    <a href="/fractions">Fractions</a>
+    <a href="/algebra" aria-current="page">Algebra</a>
+  </nav>
+  <h1>Algebra Practice</h1>
+  <fieldset id="operations">
+    <legend>Operations</legend>
+    <label><input type="checkbox" value="addition" checked> Addition</label>
+    <label><input type="checkbox" value="subtraction" checked> Subtraction</label>
+    <label><input type="checkbox" value="multiplication" checked> Multiplication</label>
+    <label><input type="checkbox" value="division" checked> Division</label>
+  </fieldset>
+  <p id="equation" aria-live="polite">Loading equation…</p>
+  <form id="practice">
+    <label for="answer">Solve for x</label>
+    <input id="answer" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter a whole number" required>
+    <div class="actions">
+      <button id="check" type="submit" disabled>Check answer</button>
+      <button id="show" type="button" disabled>Show answer</button>
+      <button id="next" type="button">New equation</button>
+    </div>
+  </form>
+  <p id="feedback" role="status"></p>
+  <form id="worksheet" action="/algebra/worksheet.pdf" data-filename="algebra-worksheet.pdf">
+    <label for="worksheet-count">Worksheet questions</label>
+    <input id="worksheet-count" name="questions" type="number" min="1" max="50" value="12" required>
+    <button type="submit">Download worksheet PDF</button>
+    <p id="worksheet-status" role="status"></p>
+  </form>
+</main>
+<script type="module" src="/static/algebra.js"></script>
+</html>
