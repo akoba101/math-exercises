@@ -1,6 +1,6 @@
 services:
   server:
-    image: math-exercises:local
+    image: ghcr.io/akoba101/math-exercises@sha256:c93fc84318ca8d303120f61280735becf0d314273cbf4a766df98e175f090dd5
     restart: unless-stopped
     ports:
       - "${MATH_EXERCISES_HOST_PORT:-8889}:8000"
