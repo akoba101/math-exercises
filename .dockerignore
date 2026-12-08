@@ -5,3 +5,7 @@
 !worksheet.py
 !index.html
 !healthcheck.py
+!algebra.html
+!static/
+!static/*.css
+!static/*.js
